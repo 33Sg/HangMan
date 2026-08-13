@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modern Hangman</title>
+    
+    <!-- UPDATED: Load the newest PyScript Core -->
+    <link rel="stylesheet" href="https://pyscript.net/releases/2024.1.1/core.css" />
+    <script type="module" src="https://pyscript.net/releases/2024.1.1/core.js"></script>
+
+    <!-- Modern App Styling -->
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f4f8;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            color: #333;
+        }
+        .game-board {
+            background: white;
+            padding: 40px;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+            text-align: center;
+            max-width: 600px;
+            width: 90%;
+        }
+        h1 {
+            color: #2c3e50;
+            font-size: 2.5em;
+            margin-top: 0;
+            margin-bottom: 10px;
+        }
+        #stage {
+            font-family: monospace;
+            font-size: 18px;
+            background: #f8fafc;
+            padding: 20px;
+            border-radius: 12px;
+            display: inline-block;
+            white-space: pre;
+            color: #1e293b;
+            margin: 20px 0;
+            border: 1px solid #e2e8f0;
+        }
+        #word-display {
+            font-size: 36px;
+            letter-spacing: 12px;
+            margin: 20px 0;
+            font-weight: bold;
+            color: #0f172a;
+        }
+        .keyboard {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 25px;
+        }
+        .key {
+            background: #e2e8f0;
+            border: none;
+            border-radius: 8px;
+            padding: 12px 16px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+            color: #334155;
+            text-transform: uppercase;
+        }
+        .key:hover {
+            background: #cbd5e1;
+            transform: scale(1.05);
+        }
+        .key:disabled {
+            cursor: not-allowed;
+            transform: none;
+        }
+        .key.correct {
+            background: #22c55e !important;
+            color: white;
+        }
+        .key.incorrect {
+            background: #ef4444 !important;
+            color: white;
+            opacity: 0.6;
+        }
+        #message {
+            font-size: 20px;
+            height: 30px;
+            margin: 15px 0;
+            font-weight: bold;
+            color: #64748b;
+        }
+        .btn-restart {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 12px 28px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 30px;
+            transition: 0.3s;
+        }
+        .btn-restart:hover {
+            background: #2563eb;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-board">
+        <h1>Hangman</h1>
+        <div id="message">Loading Python (this takes a few seconds)...</div>
+        
+        <div id="stage"></div>
+        <div id="word-display"></div>
+        
+        <div id="keyboard" class="keyboard"></div>
+        
+        <button class="btn-restart" py-click="start_game">Restart Game</button>
+    </div>
+
+    <script type="py">
+import random
+from js import document
+from pyodide.ffi import create_proxy
+
+stages = [r'''
+  +---+
+  |   |
+  O   |
+ /|\  |
+ / \  |
+      |
+=========
+''', r'''
+  +---+
+  |   |
+  O   |
+ /|\  |
+ /    |
+      |
+=========
+''', r'''
+  +---+
+  |   |
+  O   |
+ /|\  |
+      |
+      |
+=========
+''', '''
+  +---+
+  |   |
+  O   |
+ /|   |
+      |
+      |
+=========''', '''
+  +---+
+  |   |
+  O   |
+  |   |
+      |
+      |
+=========
+''', '''
+  +---+
+  |   |
+  O   |
+      |
+      |
+      |
+=========
+''', '''
+  +---+
+  |   |
+      |
+      |
+      |
+      |
+=========
+''']
+
+word_list = [
+    'abruptly', 'absurd', 'abyss', 'affix', 'askew', 'avenue', 'awkward', 'axiom', 'azure', 
+    'bagpipes', 'bandwagon', 'banjo', 'bayou', 'beekeeper', 'bikini', 'blitz', 'blizzard', 
+    'boggle', 'bookworm', 'boxcar', 'boxful', 'buckaroo', 'buffalo', 'buffoon', 'buxom', 
+    'buzzard', 'buzzing', 'buzzwords', 'caliph', 'cobweb', 'cockiness', 'croquet', 'crypt', 
+    'cycle', 'daiquiri', 'dirndl', 'disavow', 'dizzying', 'duplex', 'dwarves', 'embezzle', 
+    'equip', 'espionage', 'euouae', 'exodus', 'faking', 'fishhook', 'fixable', 'fjord', 
+    'flapjack', 'flopping', 'fluffiness', 'flyby', 'foxglove', 'frazzled', 'frizzled', 
+    'funny', 'gabby', 'galaxy', 'galvanize', 'gazebo', 'gizmo', 'glowworm', 'glyph', 
+    'gnarly', 'gnostic', 'gossip', 'grogginess', 'haiku', 'haphazard', 'hyphen', 'icebox', 
+    'injury', 'ivory', 'ivy', 'jackpot', 'jaundice', 'jawbreaker', 'jaywalk', 'jazziest', 
+    'jazzy', 'jelly', 'jigsaw', 'jinx', 'jiujitsu', 'jockey', 'jogging', 'joking', 'jovial', 
+    'joyful', 'juicy', 'jukebox', 'jumbo', 'kayak', 'kazoo', 'keyhole', 'khaki', 'kilobyte', 
+    'kiosk', 'kitsch', 'kiwifruit', 'klutz', 'knapsack', 'larynx', 'lengths', 'lucky', 
+    'luxury', 'lymph', 'marquis', 'matrix', 'megahertz', 'microwave', 'mnemonic', 'mystify', 
+    'naphtha', 'nightclub', 'nowadays', 'numbskull', 'nymph', 'onyx', 'ovary', 'oxidize', 
+    'oxygen', 'pajama', 'peekaboo', 'phlegm', 'pixel', 'pizazz', 'pneumonia', 'polka', 
+    'pshaw', 'psyche', 'puppy', 'puzzling', 'quartz', 'queue', 'quips', 'quixotic', 'quiz', 
+    'quizzes', 'quorum', 'razzmatazz', 'rhubarb', 'rhythm', 'rickshaw', 'schnapps', 
+    'scratch', 'shiv', 'snazzy', 'sphinx', 'spritz', 'squawk', 'staff', 'strength', 
+    'strengths', 'stretch', 'stronghold', 'stymied', 'subway', 'swivel', 'syndrome', 
+    'thriftless', 'thumbscrew', 'topaz', 'transcript', 'transgress', 'transplant', 
+    'triphthong', 'twelfth', 'twelfths', 'unknown', 'unworthy', 'unzip', 'uptown', 
+    'vaporize', 'vixen', 'vodka', 'voodoo', 'vortex', 'voyeurism', 'walkway', 'waltz', 
+    'wave', 'wavy', 'waxy', 'wellspring', 'wheezy', 'whiskey', 'whizzing', 'whomever', 
+    'wimpy', 'witchcraft', 'wizard', 'woozy', 'wristwatch', 'wyvern', 'xylophone', 
+    'yachtsman', 'yippee', 'yoked', 'youthful', 'yummy', 'zephyr', 'zigzag', 'zigzagging', 
+    'zilch', 'zipper', 'zodiac', 'zombie'
+]
+
+state = {
+    "lives": 6,
+    "chosen_word": "",
+    "guessed_letters": [],
+    "game_over": False
+}
+
+def handle_guess(event):
+    if state["game_over"]:
+        return
+        
+    btn = event.target
+    guess = btn.innerText.lower()
+    
+    if guess in state["guessed_letters"]:
+        return
+        
+    state["guessed_letters"].append(guess)
+    
+    if guess not in state["chosen_word"]:
+        state["lives"] -= 1
+        btn.classList.add("incorrect")
+    else:
+        btn.classList.add("correct")
+        
+    btn.disabled = True
+    update_ui()
+
+guess_proxy = create_proxy(handle_guess)
+
+def render_keyboard():
+    keyboard_div = document.getElementById("keyboard")
+    keyboard_div.innerHTML = ""
+    
+    for char in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+        btn = document.createElement("button")
+        btn.innerText = char
+        btn.className = "key"
+        btn.addEventListener("click", guess_proxy)
+        keyboard_div.appendChild(btn)
+
+def start_game(*args):
+    state["chosen_word"] = random.choice(word_list)
+    state["lives"] = 6
+    state["guessed_letters"] = []
+    state["game_over"] = False
+    
+    document.getElementById('message').innerText = "Guess the word!"
+    document.getElementById('message').style.color = "#64748b"
+    
+    render_keyboard()
+    update_ui()
+
+def update_ui():
+    display_word = ""
+    for letter in state["chosen_word"]:
+        if letter in state["guessed_letters"]:
+            display_word += letter.upper()
+        else:
+            display_word += "_"
+            
+    document.getElementById('word-display').innerText = " ".join(display_word)
+    document.getElementById('stage').innerText = stages[state["lives"]]
+
+    if "_" not in display_word:
+        state["game_over"] = True
+        document.getElementById('message').innerText = "🎉 YOU WIN! 🎉"
+        document.getElementById('message').style.color = "#22c55e"
+        disable_all_keys()
+    elif state["lives"] == 0:
+        state["game_over"] = True
+        document.getElementById('message').innerText = f"💀 YOU LOSE! The word was {state['chosen_word'].upper()}"
+        document.getElementById('message').style.color = "#ef4444"
+        disable_all_keys()
+
+def disable_all_keys():
+    keys = document.getElementsByClassName("key")
+    for key in keys:
+        key.disabled = True
+
+start_game()
+    </script>
+</body>
+</html>
